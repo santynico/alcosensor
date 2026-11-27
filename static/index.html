@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AlcoSensor · Panel</title>
+  <style>
+    :root{
+      --bg:#f4f5f7; --card:#fff; --text:#1d2330; --muted:#6b7385; --line:#e3e6ec;
+      --ok:#1f9d55; --ok-bg:#e7f6ee; --bad:#d64545; --bad-bg:#fdeaea; --wait:#8a93a6; --wait-bg:#eef0f4;
+      --accent:#2f5bea; --radius:14px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+    header h1{font-size:18px;margin:0}
+    .chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;background:var(--wait-bg);color:var(--muted)}
+    .chip .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+    .chip.on{background:var(--ok-bg);color:var(--ok)} .chip.off{background:var(--bad-bg);color:var(--bad)}
+    a.chip{text-decoration:none;color:var(--accent);background:#e9eefd}
+    main{max-width:1000px;margin:0 auto;padding:20px;display:grid;gap:16px;grid-template-columns:1.3fr 1fr}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+    .card h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 14px}
+    #sensor{grid-row:span 2;display:flex;flex-direction:column}
+    .status{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+      border-radius:12px;padding:28px 16px;background:var(--wait-bg);color:var(--wait);transition:background .3s,color .3s}
+    .status .icon{font-size:56px;line-height:1}
+    .status .big{font-size:clamp(22px,4vw,32px);font-weight:700;margin-top:10px}
+    .status .sub{color:var(--muted);margin-top:4px}
+    .status.ok{background:var(--ok-bg);color:var(--ok)}
+    .status.bad{background:var(--bad-bg);color:var(--bad)}
+    .status.flash{animation:flash .9s ease 2}
+    @keyframes flash{50%{transform:scale(1.02);box-shadow:0 0 0 6px rgba(214,69,69,.25)}}
+    .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+    .meta div{background:var(--bg);border-radius:10px;padding:10px}
+    .meta span{display:block;font-size:12px;color:var(--muted)} .meta b{font-size:15px;word-break:break-all}
+    .door{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .door .icon{font-size:34px} .door b{font-size:20px;text-transform:capitalize}
+    .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    button{font:inherit;font-weight:600;padding:14px;border-radius:10px;border:0;cursor:pointer;color:#fff;transition:opacity .2s,transform .05s}
+    button:active{transform:scale(.98)} button:disabled{opacity:.5;cursor:wait}
+    #btnAbrir{background:var(--ok)} #btnCerrar{background:#3b4252}
+    .cmd{margin-top:12px;font-size:13px;color:var(--muted);min-height:20px}
+    .cmd b{color:var(--text)}
+    ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+    li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+    li:last-child{border:0}
+    li .tag{font-weight:600} li .tag.ok{color:var(--ok)} li .tag.bad{color:var(--bad)}
+    li small{color:var(--muted)}
+    .empty{color:var(--muted);font-size:14px}
+    #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2330;color:#fff;padding:10px 16px;
+      border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+    #toast.show{opacity:1}
+    @media (max-width:760px){
+      main{grid-template-columns:1fr;padding:14px}
+      #sensor{grid-row:auto}
+      .meta{gap:8px} .meta div{padding:8px} .meta b{font-size:14px}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>🚗 AlcoSensor · Garaje</h1>
+  <div class="chips">
+    <span id="chipServidor" class="chip"><span class="dot"></span><span>Conectando…</span></span>
+    <span id="chipPlaca" class="chip"><span class="dot"></span><span>Placa: —</span></span>
+    <a class="chip" href="/docs" target="_blank" rel="noopener">Swagger ↗</a>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="sensor">
+    <h2>Sensor de alcohol</h2>
+    <div id="estado" class="status">
+      <div class="icon">⏳</div>
+      <div class="big">Esperando lectura…</div>
+      <div class="sub">Aún no llega ninguna señal de la placa</div>
+    </div>
+    <div class="meta">
+      <div><span>Dispositivo</span><b id="mDisp">—</b></div>
+      <div><span>Valor</span><b id="mValor">—</b></div>
+      <div><span>Recibido</span><b id="mHace">—</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Puerta del garaje</h2>
+    <div class="door"><span id="puertaIcon" class="icon">❔</span><div><small style="color:var(--muted)">Estado</small><br><b id="puertaEstado">desconocido</b></div></div>
+    <div class="btns">
+      <button id="btnAbrir" data-accion="abrir">Abrir</button>
+      <button id="btnCerrar" data-accion="cerrar">Cerrar</button>
+    </div>
+    <div id="cmd" class="cmd"></div>
+  </section>
+
+  <section class="card">
+    <h2>Últimas lecturas</h2>
+    <ul id="historial"><li class="empty">Sin lecturas todavía</li></ul>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script src="/static/jquery-3.7.1.min.js"></script>
+<script>
+(function ($) {
+  "use strict";
+
+  var INTERVALO_MS = 1500;   // frecuencia de consulta (sin refrescar la página)
+  var desfase = 0;           // diferencia reloj servidor - navegador
+  var ultimaId = null;
+  var tituloBase = document.title;
+
+  var ESTADOS_CMD = {
+    pendiente: "⏳ Esperando que la placa recoja la orden…",
+    entregado: "📡 La placa recibió la orden, esperando confirmación…",
+    ejecutado: "✅ Orden ejecutada por la placa",
+    fallido:   "⚠️ La placa reportó un error al ejecutar"
+  };
+
+  function esc(t) { return $("<div>").text(t == null ? "" : String(t)).html(); }
+
+  function hace(iso) {
+    if (!iso) return "—";
+    var s = Math.max(0, Math.round((Date.now() + desfase - new Date(iso).getTime()) / 1000));
+    if (s < 5) return "ahora";
+    if (s < 60) return "hace " + s + " s";
+    if (s < 3600) return "hace " + Math.floor(s / 60) + " min";
+    return new Date(iso).toLocaleTimeString();
+  }
+
+  function hora(iso) { return new Date(iso).toLocaleTimeString(); }
+
+  function toast(msg) {
+    $("#toast").text(msg).addClass("show");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(function () { $("#toast").removeClass("show"); }, 2500);
+  }
+
+  function chip($el, clase, texto) {
+    $el.removeClass("on off").addClass(clase || "").find("span:last").text(texto);
+  }
+
+  function pintarSensor(l) {
+    var $e = $("#estado");
+    if (!l) return;
+    var alcohol = l.alcohol_detectado;
+    $e.removeClass("ok bad").addClass(alcohol ? "bad" : "ok");
+    $e.find(".icon").text(alcohol ? "🚫" : "✅");
+    $e.find(".big").text(alcohol ? "ALCOHOL DETECTADO" : "SIN ALCOHOL");
+    $e.find(".sub").text(l.mensaje || (alcohol ? "No se recomienda conducir" : "Lectura dentro de lo normal"));
+    $("#mDisp").text(l.dispositivo_id);
+    $("#mValor").text(l.valor == null ? "—" : l.valor);
+    $("#mHace").text(hace(l.recibido_en));
+
+    if (ultimaId !== null && l.id !== ultimaId) {
+      if (alcohol) {
+        $e.removeClass("flash"); void $e[0].offsetWidth; $e.addClass("flash");
+      }
+      toast(alcohol ? "⚠️ Nueva lectura: alcohol detectado" : "Nueva lectura: sin alcohol");
+    }
+    ultimaId = l.id;
+    document.title = (alcohol ? "🚫 ALCOHOL · " : "✅ ") + tituloBase;
+  }
+
+  function pintarHistorial(lista) {
+    var $ul = $("#historial");
+    if (!lista.length) { $ul.html('<li class="empty">Sin lecturas todavía</li>'); return; }
+    $ul.html($.map(lista, function (l) {
+      var c = l.alcohol_detectado ? "bad" : "ok";
+      return '<li><span class="tag ' + c + '">' + (l.alcohol_detectado ? "Alcohol" : "Sin alcohol") +
+             '</span><small>' + esc(l.dispositivo_id) + (l.valor != null ? " · " + esc(l.valor) : "") +
+             '</small><small>' + hora(l.recibido_en) + '</small></li>';
+    }).join(""));
+  }
+
+  function pintarPuerta(p) {
+    var iconos = { abierta: "🔓", cerrada: "🔒", desconocido: "❔" };
+    $("#puertaIcon").text(iconos[p.estado] || "❔");
+    $("#puertaEstado").text(p.estado);
+    var c = p.ultimo_comando;
+    $("#cmd").html(c ? "Última orden: <b>" + esc(c.accion) + "</b> · " + ESTADOS_CMD[c.estado] +
+                       " <small>(" + hace(c.actualizado_en) + ")</small>" : "");
+  }
+
+  function consultar() {
+    $.ajax({ url: "/api/estado", dataType: "json", cache: false, timeout: 8000 })
+      .done(function (d) {
+        desfase = new Date(d.hora_servidor).getTime() - Date.now();
+        chip($("#chipServidor"), "on", "Servidor en línea");
+        chip($("#chipPlaca"), d.placa_en_linea ? "on" : "off",
+             d.placa_en_linea ? "Placa en línea" : (d.ultimo_contacto_placa ? "Placa sin conexión · " + hace(d.ultimo_contacto_placa) : "Placa sin conexión"));
+        pintarSensor(d.ultima_lectura);
+        pintarHistorial(d.historial);
+        pintarPuerta(d.puerta);
+      })
+      .fail(function () { chip($("#chipServidor"), "off", "Sin conexión con el servidor"); })
+      .always(function () { setTimeout(consultar, INTERVALO_MS); });
+  }
+
+  $(".btns button").on("click", function () {
+    var $b = $(this), accion = $b.data("accion");
+    $(".btns button").prop("disabled", true);
+    $.ajax({
+      url: "/api/puerta/comando", method: "POST", contentType: "application/json",
+      data: JSON.stringify({ accion: accion }), dataType: "json"
+    })
+      .done(function (c) { toast("Orden '" + c.accion + "' enviada a la placa"); pintarPuerta({ estado: $("#puertaEstado").text(), ultimo_comando: c }); })
+      .fail(function () { toast("No se pudo enviar la orden"); })
+      .always(function () { setTimeout(function () { $(".btns button").prop("disabled", false); }, 800); });
+  });
+
+  consultar();
+})(jQuery);
+</script>
+</body>
+</html>
